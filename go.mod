@@ -1,8 +1,8 @@
 module github.com/guregu/intertube
 
-go 1.21.0
+go 1.24.0
 
-toolchain go1.23.1
+toolchain go1.24.13
 
 require (
 	github.com/BurntSushi/toml v1.4.0
@@ -24,7 +24,7 @@ require (
 	github.com/nicksnyder/go-i18n/v2 v2.4.1
 	github.com/pelletier/go-toml/v2 v2.2.3
 	github.com/posener/order v0.0.1
-	github.com/stripe/stripe-go/v72 v72.122.0
+	github.com/stripe/stripe-go/v87 v87.2.0
 	golang.org/x/crypto v0.28.0
 	golang.org/x/net v0.30.0
 	golang.org/x/sync v0.8.0
@@ -33,6 +33,7 @@ require (
 
 require (
 	github.com/jfreymuth/vorbis v1.0.2 // indirect
+	github.com/shopspring/decimal v1.5.0 // indirect
 	google.golang.org/protobuf v1.35.1 // indirect
 )
 

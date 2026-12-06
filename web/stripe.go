@@ -12,15 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stripe/stripe-go/v72"
-	portalsession "github.com/stripe/stripe-go/v72/billingportal/session"
-	checkoutsession "github.com/stripe/stripe-go/v72/checkout/session"
-	"github.com/stripe/stripe-go/v72/customer"
-	stripeprice "github.com/stripe/stripe-go/v72/price"
-	"github.com/stripe/stripe-go/v72/product"
-	"github.com/stripe/stripe-go/v72/webhook"
+	"github.com/stripe/stripe-go/v87"
+	portalsession "github.com/stripe/stripe-go/v87/billingportal/session"
+	checkoutsession "github.com/stripe/stripe-go/v87/checkout/session"
+	"github.com/stripe/stripe-go/v87/customer"
+	stripeprice "github.com/stripe/stripe-go/v87/price"
+	"github.com/stripe/stripe-go/v87/product"
+	"github.com/stripe/stripe-go/v87/webhook"
 
-	// "github.com/stripe/stripe-go/v72/client"
+	// "github.com/stripe/stripe-go/v87/client"
 	"github.com/davecgh/go-spew/spew"
 
 	"github.com/guregu/intertube/tube"
@@ -98,10 +98,10 @@ func stripeCheckout(ctx context.Context, w http.ResponseWriter, r *http.Request)
 		}
 	}
 	resp, err := checkoutsession.New(&stripe.CheckoutSessionParams{
-		SuccessURL:         stripe.String(fmt.Sprintf("https://%s/buy/success?session_id={CHECKOUT_SESSION_ID}", Domain)),
-		CancelURL:          stripe.String(fmt.Sprintf("https://%s/buy/?cancel", Domain)),
-		Mode:               stripe.String(string(stripe.CheckoutSessionModeSubscription)),
-		PaymentMethodTypes: []*string{stripe.String("card")},
+		SuccessURL:                stripe.String(fmt.Sprintf("https://%s/buy/success?session_id={CHECKOUT_SESSION_ID}", Domain)),
+		CancelURL:                 stripe.String(fmt.Sprintf("https://%s/buy/?cancel", Domain)),
+		Mode:                      stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+		AllowedPaymentMethodTypes: []*string{stripe.String("card")},
 
 		ClientReferenceID: stripe.String(fmt.Sprintf("%d", u.ID)),
 		CustomerEmail:     email,
@@ -228,12 +228,21 @@ func stripeWebhook(ctx context.Context, w http.ResponseWriter, r *http.Request) 
 
 		item := invoice.Lines.Data[0]
 		expires := time.Unix(item.Period.End, 0)
-		plan, err := getPlanByProdID(item.Price.Product.ID)
+		if item.Pricing == nil || item.Pricing.PriceDetails == nil {
+			panic("invoice line item has no price details")
+		}
+		plan, err := getPlanByProdID(item.Pricing.PriceDetails.Product)
 		if err != nil {
 			panic(err)
 		}
 		// update expire date
-		canceled := invoice.Subscription != nil && (invoice.Subscription.CancelAt > 0 && invoice.Subscription.CancelAtPeriodEnd)
+		// the invoice's subscription is not expanded in the webhook payload
+		canceled := false
+		if invoice.Parent != nil && invoice.Parent.SubscriptionDetails != nil {
+			if isub := invoice.Parent.SubscriptionDetails.Subscription; isub != nil {
+				canceled = isub.CancelAt > 0 && isub.CancelAtPeriodEnd
+			}
+		}
 		if err := u.SetPlan(ctx, plan.Kind, tube.PlanStatusActive, expires, canceled); err != nil {
 			panic(err)
 		}
@@ -270,7 +279,7 @@ func reconcileSub(ctx context.Context, sub *stripe.Subscription) (tube.User, err
 	if err != nil {
 		panic(err)
 	}
-	expires := time.Unix(sub.CurrentPeriodEnd, 0)
+	expires := time.Unix(item.CurrentPeriodEnd, 0)
 	canceled := sub.CancelAt > 0 && sub.CancelAtPeriodEnd
 	log.Println("update sub for", u.ID, "to", plan, "expire", expires, "canceled?", canceled)
 	err = u.SetPlan(ctx, plan.Kind, tube.PlanStatus(sub.Status), expires, canceled)

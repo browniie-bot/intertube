@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	// "github.com/davecgh/go-spew/spew"
-	"github.com/stripe/stripe-go/v72"
+	"github.com/stripe/stripe-go/v87"
 
 	"github.com/guregu/intertube/tube"
 )
